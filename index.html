@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HabitQuest — Turn Your Life Into a Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg:#07070f;--surface:#111119;--card:#16161f;--border:#24243a;
+      --accent:#7c6aff;--accent2:#ff6a9e;--accent3:#6affb8;
+      --text:#ededff;--muted:#5c5c7a;
+      --success:#6affb8;--warn:#ffb86a;--danger:#ff6a7a;
+      --r:14px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    html{scroll-behavior:smooth;}
+    body{
+      font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);
+      min-height:100vh;overflow-x:hidden;
+    }
+    body::before{
+      content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:
+        radial-gradient(ellipse 70% 55% at 15% 5%,rgba(124,106,255,.13) 0%,transparent 65%),
+        radial-gradient(ellipse 55% 45% at 85% 85%,rgba(255,106,158,.09) 0%,transparent 60%),
+        radial-gradient(ellipse 40% 40% at 50% 50%,rgba(106,255,184,.04) 0%,transparent 70%);
+    }
+    .app{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 22px 80px;}
+
+    /* ── HEADER ── */
+    header{
+      padding:32px 0 24px;display:flex;align-items:center;
+      justify-content:space-between;gap:16px;
+      border-bottom:1px solid var(--border);margin-bottom:32px;
+    }
+    .logo{display:flex;align-items:center;gap:12px;}
+    .logo-icon{
+      width:46px;height:46px;border-radius:13px;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-size:24px;
+      box-shadow:0 4px 20px rgba(124,106,255,.35);
+    }
+    .logo-text{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.5px;}
+    .logo-text span{color:var(--accent);}
+    .logo-sub{font-size:11px;color:var(--muted);margin-top:1px;}
+    .header-right{text-align:right;}
+    .header-date{font-size:12px;color:var(--muted);}
+    .header-month{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;}
+    .header-name{font-size:12px;color:var(--accent3);margin-top:2px;}
+
+    /* ── BUTTONS ── */
+    .btn{
+      display:inline-flex;align-items:center;gap:7px;
+      padding:10px 18px;border-radius:10px;border:none;cursor:pointer;
+      font-family:'DM Sans',sans-serif;font-size:13.5px;font-weight:500;
+      transition:.18s;white-space:nowrap;
+    }
+    .btn-primary{background:var(--accent);color:#fff;box-shadow:0 2px 14px rgba(124,106,255,.3);}
+    .btn-primary:hover{background:#6b5aee;transform:translateY(-1px);box-shadow:0 4px 20px rgba(124,106,255,.4);}
+    .btn-outline{background:transparent;color:var(--text);border:1px solid var(--border);}
+    .btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+    .btn-ghost{background:rgba(255,255,255,.04);color:var(--muted);border:1px solid var(--border);}
+    .btn-ghost:hover{color:var(--danger);border-color:rgba(255,106,122,.3);background:rgba(255,106,122,.07);}
+    .btn-sm{padding:6px 12px;font-size:12px;border-radius:8px;}
+    .top-bar{display:flex;gap:10px;margin-bottom:26px;flex-wrap:wrap;}
+
+    /* ── MODAL ── */
+    .overlay{
+      position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+      z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    .modal{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:20px;padding:34px;max-width:460px;width:100%;
+      animation:popIn .22s cubic-bezier(.34,1.56,.64,1);
+      box-shadow:0 24px 64px rgba(0,0,0,.6);
+    }
+    @keyframes popIn{from{opacity:0;transform:scale(.92) translateY(8px);}to{opacity:1;transform:none;}}
+    .modal-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:6px;}
+    .modal-sub{font-size:13px;color:var(--muted);margin-bottom:22px;line-height:1.6;}
+    .form-label{font-size:12px;color:var(--muted);margin-bottom:5px;display:block;text-transform:uppercase;letter-spacing:.6px;}
+    .form-group{margin-bottom:15px;}
+    .form-input{
+      width:100%;background:var(--surface);border:1px solid var(--border);
+      color:var(--text);border-radius:10px;padding:11px 14px;font-size:14px;
+      outline:none;transition:border .2s;font-family:'DM Sans',sans-serif;
+    }
+    .form-input:focus{border-color:var(--accent);}
+    .modal-row{display:flex;gap:10px;margin-top:20px;}
+    .emoji-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:4px;}
+    .ep{
+      width:36px;height:36px;border-radius:8px;border:1.5px solid var(--border);
+      background:var(--surface);cursor:pointer;font-size:17px;
+      display:flex;align-items:center;justify-content:center;transition:.14s;
+    }
+    .ep:hover,.ep.sel{border-color:var(--accent);background:rgba(124,106,255,.15);}
+
+    /* ── STATS ── */
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px;}
+    .sc{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--r);padding:18px 20px;position:relative;overflow:hidden;
+    }
+    .sc::after{
+      content:'';position:absolute;top:0;left:0;right:0;height:2.5px;
+      background:var(--c,var(--accent));border-radius:2px 2px 0 0;
+    }
+    .sc-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+    .sc-val{font-family:'Syne',sans-serif;font-size:34px;font-weight:800;line-height:1;}
+    .sc-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+
+    /* ── INSIGHT BOX ── */
+    .insight-box{
+      background:linear-gradient(120deg,rgba(124,106,255,.1),rgba(255,106,158,.07));
+      border:1px solid rgba(124,106,255,.25);border-radius:var(--r);
+      padding:20px 24px;margin-bottom:24px;
+    }
+    .insight-title{
+      font-family:'Syne',sans-serif;font-size:14px;font-weight:700;
+      margin-bottom:12px;display:flex;align-items:center;gap:8px;
+    }
+    .insight-chips{display:flex;flex-wrap:wrap;gap:9px;}
+    .chip{
+      padding:6px 13px;border-radius:20px;font-size:12.5px;line-height:1.4;
+      background:rgba(124,106,255,.12);border:1px solid rgba(124,106,255,.25);
+    }
+    .chip.warn{background:rgba(255,184,106,.1);border-color:rgba(255,184,106,.3);color:var(--warn);}
+    .chip.good{background:rgba(106,255,184,.1);border-color:rgba(106,255,184,.3);color:var(--success);}
+    .chip.info{background:rgba(124,106,255,.12);border-color:rgba(124,106,255,.3);color:#b3a8ff;}
+
+    /* ── TABLE ── */
+    .tbl-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border);}
+    table{width:100%;border-collapse:collapse;background:var(--card);}
+    thead{background:var(--surface);}
+    th{
+      font-family:'Syne',sans-serif;font-size:10.5px;font-weight:700;
+      text-transform:uppercase;letter-spacing:.7px;color:var(--muted);
+      padding:11px 6px;text-align:center;white-space:nowrap;
+    }
+    th.hcol{text-align:left;padding-left:18px;min-width:200px;}
+    td{padding:9px 6px;text-align:center;border-top:1px solid var(--border);}
+    td.hname{text-align:left;padding-left:18px;}
+    tr:hover td{background:rgba(255,255,255,.018);}
+    .hrow{display:flex;align-items:center;gap:9px;}
+    .hem{font-size:17px;}
+    .htxt{font-size:13.5px;font-weight:500;}
+    .hstr{font-size:11px;color:var(--warn);margin-left:2px;}
+    .th-today{color:var(--accent)!important;}
+    .th-wknd{color:var(--accent2)!important;}
+
+    /* ── CHECKBOX ── */
+    .cbox{
+      width:27px;height:27px;border-radius:7px;
+      border:1.5px solid var(--border);background:var(--surface);
+      display:flex;align-items:center;justify-content:center;
+      margin:0 auto;font-size:13px;transition:.14s;cursor:pointer;user-select:none;
+    }
+    .cbox.done{background:var(--accent);border-color:var(--accent);color:#fff;}
+    .cbox.today{border-color:var(--accent);box-shadow:0 0 0 2px rgba(124,106,255,.22);}
+    .cbox.fut{opacity:.2;cursor:default;}
+
+    /* ── PROGRESS ── */
+    .pbw{background:var(--surface);border-radius:4px;height:5px;width:56px;margin:0 auto 3px;}
+    .pb{height:100%;border-radius:4px;transition:width .4s;}
+    .ppct{font-size:11px;color:var(--muted);}
+
+    /* ── CHART ── */
+    .chart-card{
+      background:var(--card);border:1px solid var(--border);
+      border-radius:var(--r);padding:22px;
+    }
+    .chart-card canvas{max-height:210px;}
+    .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+    .sec-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;}
+
+    /* ── EMPTY ── */
+    .empty{text-align:center;padding:56px 20px;color:var(--muted);}
+    .empty-ico{font-size:46px;margin-bottom:14px;}
+    .empty-t{font-family:'Syne',sans-serif;font-size:19px;color:var(--text);margin-bottom:7px;}
+    .empty-s{font-size:13px;margin-bottom:20px;}
+
+    /* ── TOAST ── */
+    .toast{
+      position:fixed;bottom:26px;right:26px;z-index:999;
+      background:var(--card);border:1px solid var(--border);
+      border-radius:12px;padding:13px 18px;font-size:13.5px;
+      display:flex;align-items:center;gap:9px;
+      animation:toastIn .28s ease;box-shadow:0 8px 32px rgba(0,0,0,.45);
+    }
+    @keyframes toastIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+
+    /* ── LOADING ── */
+    .loader{
+      display:flex;flex-direction:column;align-items:center;
+      justify-content:center;min-height:60vh;gap:16px;
+    }
+    .spinner{
+      width:44px;height:44px;border:3px solid var(--border);
+      border-top-color:var(--accent);border-radius:50%;
+      animation:spin .8s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* ── SQL BOX ── */
+    .sql-box{
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:10px;padding:14px;font-family:monospace;font-size:11.5px;
+      color:var(--accent3);white-space:pre-wrap;word-break:break-all;
+      margin:10px 0;max-height:180px;overflow-y:auto;
+    }
+
+    /* ── SECTION GAP ── */
+    .sec{margin-bottom:26px;}
+
+    @media(max-width:600px){
+      .stats-grid{grid-template-columns:1fr 1fr;}
+      header{flex-direction:column;align-items:flex-start;}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── ADD HABIT MODAL ── -->
+<div id="addModal" class="overlay" style="display:none;">
+  <div class="modal">
+    <div class="modal-title">✨ New Habit</div>
+    <div class="modal-sub">What do you want to build this month?</div>
+    <div class="form-group">
+      <label class="form-label">Habit Name</label>
+      <input id="hName" class="form-input" placeholder="e.g. Wake up at 5:00 AM" maxlength="60"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pick Emoji</label>
+      <div class="emoji-row" id="emojiRow"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select id="hCat" class="form-input">
+        <option value="health">💪 Health & Fitness</option>
+        <option value="mind">🧠 Mind & Learning</option>
+        <option value="finance">💰 Finance</option>
+        <option value="productivity">🎯 Productivity</option>
+        <option value="lifestyle">🌿 Lifestyle</option>
+      </select>
+    </div>
+    <div class="modal-row">
+      <button class="btn btn-outline" onclick="closeAdd()">Cancel</button>
+      <button class="btn btn-primary" onclick="addHabit()" style="flex:1;">Add Habit 🚀</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SQL SETUP MODAL ── -->
+<div id="sqlModal" class="overlay" style="display:none;">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-title">🗄️ One-Time Setup Required</div>
+    <div class="modal-sub">Run this SQL in your Supabase project → SQL Editor → New Query → Paste → Run ▶</div>
+    <div class="sql-box" id="sqlText">CREATE TABLE habits (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  name text NOT NULL,
+  emoji text DEFAULT '⭐',
+  category text DEFAULT 'lifestyle',
+  created_at date DEFAULT CURRENT_DATE,
+  month_year text NOT NULL
+);
+
+CREATE TABLE habit_logs (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  habit_id uuid REFERENCES habits(id) ON DELETE CASCADE,
+  log_date date NOT NULL,
+  done boolean DEFAULT false,
+  UNIQUE(habit_id, log_date)
+);</div>
+    <div class="modal-row">
+      <button class="btn btn-outline" onclick="copySql()">📋 Copy SQL</button>
+      <button class="btn btn-primary" onclick="closeSql();loadData();" style="flex:1;">✅ I ran it, let's go!</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎮</div>
+      <div>
+        <div class="logo-text">Habit<span>Quest</span></div>
+        <div class="logo-sub">Turn your life into a game</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="header-date" id="hDate"></div>
+      <div class="header-month" id="hMonth"></div>
+      <div class="header-name" id="hName2"></div>
+    </div>
+  </header>
+
+  <!-- LOADER -->
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    <div style="color:var(--muted);font-size:14px;">Connecting to database…</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dash" style="display:none;">
+
+    <div class="top-bar">
+      <button class="btn btn-primary" onclick="openAdd()">＋ Add Habit</button>
+      <button class="btn btn-outline" onclick="refreshAll()">🔄 Refresh</button>
+      <button class="btn btn-outline btn-sm" onclick="showSql()">⚙️ DB Setup</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-grid">
+      <div class="sc" style="--c:var(--accent);">
+        <div class="sc-label">Today's Score</div>
+        <div class="sc-val" id="sTodayPct">0%</div>
+        <div class="sc-sub" id="sTodaySub">0 of 0 done</div>
+      </div>
+      <div class="sc" style="--c:var(--accent3);">
+        <div class="sc-label">Month Progress</div>
+        <div class="sc-val" id="sMonthPct">0%</div>
+        <div class="sc-sub">overall completion</div>
+      </div>
+      <div class="sc" style="--c:var(--warn);">
+        <div class="sc-label">🔥 Best Streak</div>
+        <div class="sc-val" id="sStreak">0</div>
+        <div class="sc-sub">days in a row</div>
+      </div>
+      <div class="sc" style="--c:var(--accent2);">
+        <div class="sc-label">Total Habits</div>
+        <div class="sc-val" id="sTotal">0</div>
+        <div class="sc-sub">being tracked</div>
+      </div>
+    </div>
+
+    <!-- INSIGHTS -->
+    <div class="insight-box">
+      <div class="insight-title">🤖 Focus Insights</div>
+      <div class="insight-chips" id="chips">
+        <div style="color:var(--muted);font-size:13px;">Add habits to get personalised insights!</div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="sec">
+      <div class="sec-hdr">
+        <div class="sec-title" id="calTitle">— Habit Grid</div>
+      </div>
+      <div class="tbl-wrap" id="tblWrap"></div>
+    </div>
+
+    <!-- CHART -->
+    <div class="sec">
+      <div class="sec-hdr"><div class="sec-title">📈 Daily Completion</div></div>
+      <div class="chart-card"><canvas id="myChart"></canvas></div>
+    </div>
+
+  </div><!-- /dash -->
+</div><!-- /app -->
+
+<script>
+// ── SUPABASE ──────────────────────────────────
+const SB_URL = 'https://fhmcsqwabbhwtgohdxep.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZobWNzcXdhYmJod3Rnb2hkeGVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczNjMxMDksImV4cCI6MjA5MjkzOTEwOX0.aGa49cME2vR8kwugWhO0vk7Dg4o1SLfxwHMu2EnXQTE';
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+// ── DATE GLOBALS ──────────────────────────────
+const NOW       = new Date();
+const YYYY      = NOW.getFullYear();
+const MM        = NOW.getMonth();          // 0-indexed
+const MON_YEAR  = `${YYYY}-${String(MM+1).padStart(2,'0')}`;
+const DAYS      = new Date(YYYY, MM+1, 0).getDate();
+const TODAY_STR = NOW.toISOString().split('T')[0];
+const DOW_NAMES = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+// ── STATE ─────────────────────────────────────
+let habits = [];
+let logs   = {};   // key: "habitId|YYYY-MM-DD" → boolean
+let myChart= null;
+const EMOJIS = ['⏰','💪','📚','📝','💰','🎯','🚫','🌿','📔','🚿','🧘','🏃','🥗','💧','🎵','🛏️','📵','🌅','⭐','🔥','🎮','🧠','🏆','✍️','🎨'];
+let selEmoji = '⭐';
+
+// ── INIT ──────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  setHeader();
+  buildEmojiPicker();
+  loadData();
+});
+
+function setHeader() {
+  document.getElementById('hDate').textContent =
+    NOW.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('hMonth').textContent =
+    NOW.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  document.getElementById('calTitle').textContent =
+    NOW.toLocaleDateString('en-IN',{month:'long'}) + ' — Habit Grid';
+  const name = localStorage.getItem('hq_name');
+  if (name) document.getElementById('hName2').textContent = '👋 ' + name;
+}
+
+// ── LOAD DATA ─────────────────────────────────
+async function loadData() {
+  show('loader'); hide('dash');
+  const { data: h, error } = await sb.from('habits').select('*')
+    .eq('month_year', MON_YEAR).order('created_at');
+
+  if (error) {
+    // Table might not exist yet
+    hide('loader');
+    show('dash');
+    document.getElementById('sqlModal').style.display = 'flex';
+    return;
+  }
+
+  habits = h || [];
+
+  if (habits.length > 0) {
+    const start = `${MON_YEAR}-01`;
+    const end   = `${MON_YEAR}-${String(DAYS).padStart(2,'0')}`;
+    const { data: l } = await sb.from('habit_logs').select('*')
+      .in('habit_id', habits.map(x => x.id))
+      .gte('log_date', start).lte('log_date', end);
+    logs = {};
+    (l || []).forEach(r => { logs[`${r.habit_id}|${r.log_date}`] = r.done; });
+  } else {
+    logs = {};
+  }
+
+  hide('loader'); show('dash');
+  render();
+}
+
+async function refreshAll() { showToast('🔄 Refreshing…'); await loadData(); showToast('✅ Updated!'); }
+
+// ── RENDER ALL ────────────────────────────────
+function render() {
+  renderTable();
+  renderStats();
+  renderChart();
+  renderInsights();
+}
+
+// ── TABLE ─────────────────────────────────────
+function renderTable() {
+  const wrap = document.getElementById('tblWrap');
+
+  if (habits.length === 0) {
+    wrap.innerHTML = `<div class="empty">
+      <div class="empty-ico">📋</div>
+      <div class="empty-t">No Habits Yet</div>
+      <div class="empty-s">Add your first habit and start your journey!</div>
+      <button class="btn btn-primary" onclick="openAdd()">＋ Add First Habit</button>
+    </div>`;
+    return;
+  }
+
+  // Only show days up to today + 2 ahead
+  const maxDay = Math.min(NOW.getDate() + 2, DAYS);
+  const visDay = [];
+  for (let d = 1; d <= maxDay; d++) {
+    const dt = new Date(YYYY, MM, d);
+    visDay.push({ d, dow: dt.getDay(), ds: `${MON_YEAR}-${String(d).padStart(2,'0')}` });
+  }
+
+  let html = `<table><thead><tr><th class="hcol">Habit</th>`;
+  visDay.forEach(({ d, dow, ds }) => {
+    const cls = ds === TODAY_STR ? 'th-today' : (dow===0||dow===6) ? 'th-wknd' : '';
+    html += `<th class="${cls}">${DOW_NAMES[dow]}<br/>${d}</th>`;
+  });
+  html += `<th style="min-width:72px;">Progress</th><th></th></tr></thead><tbody>`;
+
+  habits.forEach(hab => {
+    let done=0, tot=0;
+    visDay.forEach(({ ds }) => {
+      if (ds <= TODAY_STR) { tot++; if (logs[`${hab.id}|${ds}`]) done++; }
+    });
+    const pct = tot > 0 ? Math.round(done/tot*100) : 0;
+    const streak = getStreak(hab.id);
+    const barCol = pct>=70?'var(--success)':pct>=40?'var(--warn)':'var(--danger)';
+
+    html += `<tr><td class="hname">
+      <div class="hrow">
+        <span class="hem">${hab.emoji}</span>
+        <span class="htxt">${hab.name}</span>
+        ${streak>=2?`<span class="hstr">🔥${streak}</span>`:''}
+      </div></td>`;
+
+    visDay.forEach(({ ds }) => {
+      const isFut = ds > TODAY_STR;
+      const isToday = ds === TODAY_STR;
+      const isDone = logs[`${hab.id}|${ds}`] || false;
+      if (isFut) {
+        html += `<td><div class="cbox fut"></div></td>`;
+      } else {
+        html += `<td onclick="toggle('${hab.id}','${ds}')" style="cursor:pointer;">
+          <div class="cbox${isDone?' done':''}${isToday?' today':''}" id="c-${hab.id}-${ds}">
+            ${isDone?'✓':''}
+          </div></td>`;
+      }
+    });
+
+    html += `<td>
+      <div class="pbw"><div class="pb" style="width:${pct}%;background:${barCol};"></div></div>
+      <div class="ppct">${pct}%</div>
+    </td>
+    <td><button class="btn btn-ghost btn-sm" onclick="delHabit('${hab.id}')">✕</button></td></tr>`;
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+// ── TOGGLE LOG ────────────────────────────────
+async function toggle(hid, ds) {
+  const key = `${hid}|${ds}`;
+  const cur = logs[key] || false;
+  const nxt = !cur;
+  logs[key] = nxt;
+
+  // Instant UI
+  const el = document.getElementById(`c-${hid}-${ds}`);
+  if (el) {
+    el.className = 'cbox' + (nxt?' done':'') + (ds===TODAY_STR?' today':'');
+    el.textContent = nxt ? '✓' : '';
+  }
+  renderStats();
+  renderInsights();
+
+  const { error } = await sb.from('habit_logs').upsert(
+    { habit_id: hid, log_date: ds, done: nxt },
+    { onConflict: 'habit_id,log_date' }
+  );
+  if (error) {
+    logs[key] = cur;
+    showToast('❌ Save failed — check DB');
+    renderTable();
+  } else {
+    renderChart();
+    if (nxt) showMicroToast();
+  }
+}
+
+function showMicroToast() {
+  const msgs = ['🔥 Keep going!','⭐ Nice one!','💪 That\'s it!','🎯 On track!','✅ Logged!'];
+  showToast(msgs[Math.floor(Math.random()*msgs.length)]);
+}
+
+// ── DELETE HABIT ──────────────────────────────
+async function delHabit(id) {
+  if (!confirm('Remove this habit and all its logs?')) return;
+  await sb.from('habits').delete().eq('id', id);
+  showToast('🗑️ Habit removed');
+  await loadData();
+}
+
+// ── STATS ─────────────────────────────────────
+function renderStats() {
+  document.getElementById('sTotal').textContent = habits.length;
+
+  // Today
+  const todDone = habits.filter(h => logs[`${h.id}|${TODAY_STR}`]).length;
+  const todPct  = habits.length ? Math.round(todDone/habits.length*100) : 0;
+  document.getElementById('sTodayPct').textContent = todPct + '%';
+  document.getElementById('sTodaySub').textContent  = `${todDone} of ${habits.length} done`;
+
+  // Month
+  let tot=0, done=0;
+  for (let d=1; d<=NOW.getDate(); d++) {
+    const ds = `${MON_YEAR}-${String(d).padStart(2,'0')}`;
+    habits.forEach(h => { tot++; if (logs[`${h.id}|${ds}`]) done++; });
+  }
+  document.getElementById('sMonthPct').textContent = tot ? Math.round(done/tot*100)+'%' : '0%';
+
+  // Streak
+  let best = 0;
+  habits.forEach(h => {
+    let s=0, mx=0;
+    for (let d=1; d<=DAYS; d++) {
+      const ds = `${MON_YEAR}-${String(d).padStart(2,'0')}`;
+      if (logs[`${h.id}|${ds}`]) { s++; if(s>mx) mx=s; } else s=0;
+    }
+    if (mx>best) best=mx;
+  });
+  document.getElementById('sStreak').textContent = best;
+}
+
+function getStreak(hid) {
+  let s=0;
+  for (let d=NOW.getDate(); d>=1; d--) {
+    const ds = `${MON_YEAR}-${String(d).padStart(2,'0')}`;
+    if (logs[`${hid}|${ds}`]) s++; else break;
+  }
+  return s;
+}
+
+// ── CHART ─────────────────────────────────────
+function renderChart() {
+  const labels=[], vals=[];
+  for (let d=1; d<=NOW.getDate(); d++) {
+    const ds = `${MON_YEAR}-${String(d).padStart(2,'0')}`;
+    labels.push(d);
+    let done=0;
+    habits.forEach(h => { if(logs[`${h.id}|${ds}`]) done++; });
+    vals.push(habits.length ? Math.round(done/habits.length*100) : 0);
+  }
+
+  if (myChart) myChart.destroy();
+  const ctx = document.getElementById('myChart').getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,200);
+  g.addColorStop(0,'rgba(124,106,255,.38)');
+  g.addColorStop(1,'rgba(124,106,255,.01)');
+
+  myChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label:'Completion %',data:vals,
+        borderColor:'#7c6aff',backgroundColor:g,
+        tension:.4,fill:true,
+        pointBackgroundColor:'#7c6aff',pointRadius:4,pointHoverRadius:6,
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{
+        backgroundColor:'#16161f',borderColor:'#24243a',borderWidth:1,
+        titleColor:'#ededff',bodyColor:'#5c5c7a',
+        callbacks:{ label: ctx => ` ${ctx.raw}% completed` }
+      }},
+      scales:{
+        x:{grid:{color:'#1e1e2e'},ticks:{color:'#5c5c7a'}},
+        y:{min:0,max:100,grid:{color:'#1e1e2e'},ticks:{color:'#5c5c7a',callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ── INSIGHTS ──────────────────────────────────
+function renderInsights() {
+  const wrap = document.getElementById('chips');
+  if (!habits.length) {
+    wrap.innerHTML = '<div style="color:var(--muted);font-size:13px;">Add habits to see insights!</div>';
+    return;
+  }
+
+  const stats = habits.map(h => {
+    let done=0, tot=0;
+    for (let d=1; d<=NOW.getDate(); d++) {
+      const ds=`${MON_YEAR}-${String(d).padStart(2,'0')}`;
+      tot++; if(logs[`${h.id}|${ds}`]) done++;
+    }
+    return { ...h, pct: tot?Math.round(done/tot*100):0, streak:getStreak(h.id) };
+  });
+
+  const sorted = [...stats].sort((a,b)=>a.pct-b.pct);
+  const worst  = sorted[0];
+  const best   = sorted[sorted.length-1];
+  const todDone= habits.filter(h=>logs[`${h.id}|${TODAY_STR}`]).length;
+  const todPct = Math.round(todDone/habits.length*100);
+  const avgPct = Math.round(stats.reduce((a,b)=>a+b.pct,0)/stats.length);
+
+  const chips = [];
+
+  // Today
+  if (todPct===100) chips.push({t:`🎉 PERFECT DAY! All ${habits.length} habits done!`,c:'good'});
+  else if (todPct>=50) chips.push({t:`📅 ${todDone}/${habits.length} done today — ${habits.length-todDone} more to finish strong!`,c:'info'});
+  else chips.push({t:`⚡ Only ${todDone}/${habits.length} today. Get moving!`,c:'warn'});
+
+  // Worst habit
+  if (worst && worst.pct<50) chips.push({t:`⚠️ Focus on ${worst.emoji} ${worst.name} — only ${worst.pct}% this month`,c:'warn'});
+
+  // Best habit
+  if (best && best.pct>=75) chips.push({t:`🏆 ${best.emoji} ${best.name} is your strongest at ${best.pct}%!`,c:'good'});
+
+  // Streaks
+  const onFire = stats.filter(h=>h.streak>=3);
+  if (onFire.length) chips.push({t:`🔥 On fire: ${onFire.map(h=>h.emoji+' '+h.name).join(', ')}`,c:'good'});
+
+  // Month avg
+  if (avgPct>=70) chips.push({t:`📈 Great month! ${avgPct}% average — you're building real momentum.`,c:'good'});
+  else if (avgPct<40) chips.push({t:`📉 ${avgPct}% average. Focus on 1-2 habits first before adding more.`,c:'warn'});
+  else chips.push({t:`📊 ${avgPct}% month average. Consistency is the key — keep showing up!`,c:'info'});
+
+  // Days left
+  const daysLeft = DAYS - NOW.getDate();
+  if (daysLeft > 0) chips.push({t:`📆 ${daysLeft} days left this month — make them count!`,c:'info'});
+
+  wrap.innerHTML = chips.map(c=>`<div class="chip ${c.c}">${c.t}</div>`).join('');
+}
+
+// ── ADD HABIT ─────────────────────────────────
+function openAdd()  { document.getElementById('addModal').style.display='flex'; document.getElementById('hName').value=''; }
+function closeAdd() { document.getElementById('addModal').style.display='none'; }
+
+async function addHabit() {
+  const name = document.getElementById('hName').value.trim();
+  const cat  = document.getElementById('hCat').value;
+  if (!name) { showToast('⚠️ Enter a habit name'); return; }
+
+  const { error } = await sb.from('habits').insert([{
+    name, emoji:selEmoji, category:cat, month_year:MON_YEAR
+  }]);
+  if (error) { showToast('❌ Error: '+error.message); return; }
+  closeAdd();
+  showToast('🎉 Habit added!');
+  await loadData();
+}
+
+// ── EMOJI PICKER ──────────────────────────────
+function buildEmojiPicker() {
+  const row = document.getElementById('emojiRow');
+  EMOJIS.forEach(e => {
+    const b = document.createElement('button');
+    b.type='button';
+    b.className='ep'+(e===selEmoji?' sel':'');
+    b.textContent=e;
+    b.onclick=()=>{
+      selEmoji=e;
+      document.querySelectorAll('.ep').forEach(x=>x.classList.remove('sel'));
+      b.classList.add('sel');
+    };
+    row.appendChild(b);
+  });
+}
+
+// ── SQL MODAL ─────────────────────────────────
+function showSql()  { document.getElementById('sqlModal').style.display='flex'; }
+function closeSql() { document.getElementById('sqlModal').style.display='none'; }
+function copySql()  {
+  navigator.clipboard.writeText(document.getElementById('sqlText').textContent);
+  showToast('📋 SQL copied!');
+}
+
+// ── UTILS ─────────────────────────────────────
+function show(id) { document.getElementById(id).style.display='block'; }
+function hide(id) { document.getElementById(id).style.display='none'; }
+
+function showToast(msg) {
+  const t=document.createElement('div');
+  t.className='toast'; t.innerHTML=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2800);
+}
+</script>
+</body>
+</html>
